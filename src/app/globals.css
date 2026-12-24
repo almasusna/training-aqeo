@@ -71,3 +71,22 @@ body {
 .animate-pulse-glow {
   animation: pulse-glow 3s ease-in-out infinite;
 }
+
+/* Printing a test result: drop site chrome and dark backgrounds. */
+@media print {
+  body:has(.test-result) header,
+  body:has(.test-result) footer {
+    display: none;
+  }
+
+  body:has(.test-result),
+  body:has(.test-result) * {
+    background: transparent !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+
+  body:has(.test-result) .pt-20 {
+    padding-top: 0;
+  }
+}

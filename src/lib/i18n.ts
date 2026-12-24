@@ -9,6 +9,7 @@ const translations: Record<Locale, Translations> = {
       team: "Преподаватели",
       services: "Услуги",
       contacts: "Контакты",
+      testing: "Тестирование",
     },
     hero: {
       title: "Профессионалы обучают профессионалов",
@@ -110,6 +111,7 @@ const translations: Record<Locale, Translations> = {
       team: "Оқытушылар",
       services: "Қызметтер",
       contacts: "Байланыс",
+      testing: "Тестілеу",
     },
     hero: {
       title: "Кәсіпқойлар кәсіпқойларды оқытады",
@@ -211,6 +213,7 @@ const translations: Record<Locale, Translations> = {
       team: "Instructors",
       services: "Services",
       contacts: "Contacts",
+      testing: "Testing",
     },
     hero: {
       title: "Professionals Training Professionals",

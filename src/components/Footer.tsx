@@ -66,6 +66,12 @@ export default function Footer() {
               >
                 {t.nav.contacts}
               </Link>
+              <Link
+                href="/testing"
+                className="text-text-secondary hover:text-accent transition-colors text-sm"
+              >
+                {t.nav.testing}
+              </Link>
             </nav>
           </div>
 

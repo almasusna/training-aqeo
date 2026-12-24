@@ -49,6 +49,7 @@ export interface Translations {
     team: string;
     services: string;
     contacts: string;
+    testing: string;
   };
   hero: {
     title: string;
@@ -109,4 +110,24 @@ export interface Translations {
     rights: string;
   };
   categories: Record<CourseCategory, string>;
+}
+
+export interface TestQuestion {
+  text: string;
+  options: string[];
+  /** Zero-based index into `options`. */
+  correct: number;
+}
+
+export interface TestChapter {
+  title: string;
+  questions: TestQuestion[];
+}
+
+export interface Test {
+  slug: string;
+  title: string;
+  organization: string;
+  durationMinutes: number;
+  chapters: TestChapter[];
 }

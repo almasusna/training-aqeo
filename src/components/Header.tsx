@@ -25,6 +25,7 @@ export default function Header() {
     { href: "/courses", label: t.nav.courses },
     { href: "/team", label: t.nav.team },
     { href: "/services", label: t.nav.services },
+    { href: "/testing", label: t.nav.testing },
     { href: "/contacts", label: t.nav.contacts },
   ];
 

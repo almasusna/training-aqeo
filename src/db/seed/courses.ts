@@ -1,3 +1,4 @@
+// Initial content only: copied into the database when it is first created. Edit courses in /admin.
 import { Course, CategoryInfo } from "@/types";
 
 export const categories: CategoryInfo[] = [

@@ -1,6 +1,5 @@
 "use client";
 
-import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   Clock,
@@ -12,24 +11,18 @@ import {
 } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import { getTranslations } from "@/lib/i18n";
-import { courses } from "@/lib/courses";
-import SectionTag from "@/components/SectionTag";
+import { CategoryInfo, Course } from "@/types";
+import SectionTag from "./SectionTag";
 
-export default function CourseDetailPage() {
+export default function CourseDetail({
+  course,
+  category,
+}: {
+  course: Course;
+  category?: CategoryInfo;
+}) {
   const { locale } = useLocale();
   const t = getTranslations(locale);
-  const params = useParams();
-  const slug = params.slug as string;
-
-  const course = courses.find((c) => c.slug === slug);
-
-  if (!course) {
-    return (
-      <div className="pt-20 min-h-screen flex items-center justify-center">
-        <p className="text-text-secondary">Course not found</p>
-      </div>
-    );
-  }
 
   return (
     <div className="pt-20">
@@ -46,7 +39,7 @@ export default function CourseDetailPage() {
 
           {/* Category badge */}
           <span className="inline-block text-xs text-accent bg-accent/10 px-3 py-1 rounded mb-4 font-medium">
-            {t.categories[course.category]}
+            {category?.title[locale]}
           </span>
 
           <h1 className="text-3xl sm:text-4xl font-bold text-text-primary mb-4">

@@ -95,13 +95,6 @@ const translations: Record<Locale, Translations> = {
       contactInfo: "Контактная информация",
       rights: "Все права защищены",
     },
-    categories: {
-      security: "Безопасность и антитеррор",
-      profiling: "Профайлинг и визуальный досмотр",
-      bas: "Беспилотные системы (БАС)",
-      tactical: "Тактическая подготовка",
-      psychology: "Психология и коммуникации",
-    },
   },
   kz: {
     nav: {
@@ -197,13 +190,6 @@ const translations: Record<Locale, Translations> = {
       contactInfo: "Байланыс ақпараты",
       rights: "Барлық құқықтар қорғалған",
     },
-    categories: {
-      security: "Қауіпсіздік және антитеррор",
-      profiling: "Профайлинг және визуалды тексеру",
-      bas: "Ұшқышсыз жүйелер (БАС)",
-      tactical: "Тактикалық дайындық",
-      psychology: "Психология және коммуникациялар",
-    },
   },
   en: {
     nav: {
@@ -298,13 +284,6 @@ const translations: Record<Locale, Translations> = {
       navigation: "Navigation",
       contactInfo: "Contact Information",
       rights: "All rights reserved",
-    },
-    categories: {
-      security: "Security & Counter-Terrorism",
-      profiling: "Profiling & Visual Inspection",
-      bas: "Unmanned Systems (UAS)",
-      tactical: "Tactical Training",
-      psychology: "Psychology & Communications",
     },
   },
 };

@@ -1,3 +1,4 @@
+// Initial content only: copied into the database when it is first created. Edit tests in /admin.
 import { Test } from "@/types";
 
 // Source: Тестовые_вопросы_ВЖДО_60_вопросов_готовый.docx (answer key from the end of the document).
@@ -572,7 +573,3 @@ export const tests: Test[] = [
     ],
   },
 ];
-
-export function getTest(slug: string): Test | undefined {
-  return tests.find((t) => t.slug === slug);
-}

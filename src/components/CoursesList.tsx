@@ -6,16 +6,20 @@ import { useSearchParams } from "next/navigation";
 import { Clock, FileCheck } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import { getTranslations } from "@/lib/i18n";
-import { courses, categories } from "@/lib/courses";
-import { CourseCategory } from "@/types";
-import SectionTag from "@/components/SectionTag";
+import { CategoryInfo, Course } from "@/types";
+import SectionTag from "./SectionTag";
 
-function CoursesContent() {
+interface Props {
+  courses: Course[];
+  categories: CategoryInfo[];
+}
+
+function CoursesContent({ courses, categories }: Props) {
   const { locale } = useLocale();
   const t = getTranslations(locale);
   const searchParams = useSearchParams();
-  const initialCategory = searchParams.get("category") as CourseCategory | null;
-  const [activeCategory, setActiveCategory] = useState<CourseCategory | null>(
+  const initialCategory = searchParams.get("category");
+  const [activeCategory, setActiveCategory] = useState<string | null>(
     initialCategory,
   );
 
@@ -76,7 +80,11 @@ function CoursesContent() {
                 className="group p-6 rounded-xl bg-surface-secondary border border-border hover:border-accent/50 transition-all hover:shadow-lg hover:shadow-accent/5 flex flex-col"
               >
                 <span className="text-xs text-accent bg-accent/10 px-2 py-0.5 rounded self-start mb-3 font-medium">
-                  {t.categories[course.category]}
+                  {
+                    categories.find((c) => c.id === course.category)?.title[
+                      locale
+                    ]
+                  }
                 </span>
                 <h3 className="text-base font-semibold text-text-primary mb-2 group-hover:text-accent transition-colors">
                   {course.title[locale]}
@@ -109,10 +117,10 @@ function CoursesContent() {
   );
 }
 
-export default function CoursesPage() {
+export default function CoursesList(props: Props) {
   return (
     <Suspense fallback={<div className="pt-20 min-h-screen" />}>
-      <CoursesContent />
+      <CoursesContent {...props} />
     </Suspense>
   );
 }

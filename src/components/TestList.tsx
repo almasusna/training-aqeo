@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { Clock, ListChecks, ArrowRight } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
-import { tests } from "@/lib/tests";
-import SectionTag from "@/components/SectionTag";
+import { PublicTest } from "@/types";
+import SectionTag from "./SectionTag";
 
-export default function TestingPage() {
+export default function TestList({ tests }: { tests: PublicTest[] }) {
   const { locale } = useLocale();
 
   const subtitle =
@@ -60,7 +60,7 @@ export default function TestingPage() {
                   </h2>
                   <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-text-secondary mb-5">
                     {test.chapters.map((c, i) => (
-                      <li key={c.title}>
+                      <li key={i}>
                         {i + 1}. {c.title}
                       </li>
                     ))}

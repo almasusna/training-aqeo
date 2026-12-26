@@ -4,13 +4,18 @@ import Link from "next/link";
 import { Clock, FileCheck, ArrowRight } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import { getTranslations } from "@/lib/i18n";
-import { courses } from "@/lib/courses";
+import { CategoryInfo, Course } from "@/types";
 import SectionTag from "./SectionTag";
 
-export default function FeaturedCourses() {
+export default function FeaturedCourses({
+  courses,
+  categories,
+}: {
+  courses: Course[];
+  categories: CategoryInfo[];
+}) {
   const { locale } = useLocale();
   const t = getTranslations(locale);
-  const featured = courses.slice(0, 4);
 
   return (
     <section className="py-20 bg-surface-secondary">
@@ -31,7 +36,7 @@ export default function FeaturedCourses() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {featured.map((course) => (
+          {courses.map((course) => (
             <Link
               key={course.id}
               href={`/courses/${course.slug}`}
@@ -39,7 +44,11 @@ export default function FeaturedCourses() {
             >
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-xs text-accent bg-accent/10 px-2 py-0.5 rounded font-medium">
-                  {t.categories[course.category]}
+                  {
+                    categories.find((c) => c.id === course.category)?.title[
+                      locale
+                    ]
+                  }
                 </span>
               </div>
               <h3 className="text-lg font-semibold text-text-primary mb-2 group-hover:text-accent transition-colors">

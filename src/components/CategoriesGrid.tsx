@@ -1,22 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Shield, Eye, Plane, Crosshair, Brain } from "lucide-react";
 import { useLocale } from "@/context/LocaleContext";
 import { getTranslations } from "@/lib/i18n";
-import { categories } from "@/lib/courses";
-import { CourseCategory } from "@/types";
+import { CategoryInfo } from "@/types";
+import { CategoryIcon } from "./CategoryIcon";
 import SectionTag from "./SectionTag";
 
-const iconMap: Record<string, React.ReactNode> = {
-  Shield: <Shield size={32} />,
-  Eye: <Eye size={32} />,
-  Plane: <Plane size={32} />,
-  CrosshairIcon: <Crosshair size={32} />,
-  Brain: <Brain size={32} />,
-};
-
-export default function CategoriesGrid() {
+export default function CategoriesGrid({
+  categories,
+}: {
+  categories: CategoryInfo[];
+}) {
   const { locale } = useLocale();
   const t = getTranslations(locale);
 
@@ -46,7 +41,7 @@ export default function CategoriesGrid() {
               className="group p-6 rounded-xl bg-surface-tertiary border border-border hover:border-accent/50 transition-all hover:shadow-lg hover:shadow-accent/5"
             >
               <div className="text-accent mb-4 group-hover:scale-110 transition-transform">
-                {iconMap[cat.icon]}
+                <CategoryIcon name={cat.icon} size={32} />
               </div>
               <h3 className="text-lg font-semibold text-text-primary mb-2">
                 {cat.title[locale]}

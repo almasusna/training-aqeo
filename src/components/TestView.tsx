@@ -2,22 +2,18 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { getTest } from "@/lib/tests";
+import { PublicTest } from "@/types";
 
 // The runner reads saved progress from localStorage, so it renders on the client only.
-const TestRunner = dynamic(() => import("@/components/TestRunner"), {
+const TestRunner = dynamic(() => import("./TestRunner"), {
   ssr: false,
   loading: () => (
     <p className="text-text-secondary py-16 text-center">Загрузка теста…</p>
   ),
 });
 
-export default function TestPage() {
-  const params = useParams();
-  const test = getTest(params.slug as string);
-
+export default function TestView({ test }: { test: PublicTest }) {
   return (
     <div className="pt-20">
       <section className="py-12 bg-surface-primary">
@@ -29,11 +25,7 @@ export default function TestPage() {
             <ArrowLeft size={16} />
             Все тесты
           </Link>
-          {test ? (
-            <TestRunner test={test} />
-          ) : (
-            <p className="text-text-secondary">Тест не найден</p>
-          )}
+          <TestRunner test={test} />
         </div>
       </section>
     </div>

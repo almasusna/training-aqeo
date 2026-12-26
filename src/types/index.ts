@@ -3,7 +3,8 @@ export type Locale = "ru" | "kz" | "en";
 export interface Course {
   id: string;
   slug: string;
-  category: CourseCategory;
+  /** Id of a CategoryInfo. */
+  category: string;
   title: Record<Locale, string>;
   shortDescription: Record<Locale, string>;
   duration: string;
@@ -17,15 +18,8 @@ export interface Course {
   results?: Record<Locale, string[]>;
 }
 
-export type CourseCategory =
-  | "security"
-  | "profiling"
-  | "bas"
-  | "tactical"
-  | "psychology";
-
 export interface CategoryInfo {
-  id: CourseCategory;
+  id: string;
   title: Record<Locale, string>;
   description: Record<Locale, string>;
   icon: string;
@@ -109,7 +103,6 @@ export interface Translations {
     contactInfo: string;
     rights: string;
   };
-  categories: Record<CourseCategory, string>;
 }
 
 export interface TestQuestion {
@@ -130,4 +123,27 @@ export interface Test {
   organization: string;
   durationMinutes: number;
   chapters: TestChapter[];
+}
+
+/** A test as sent to the person taking it: without the answer key. */
+export interface PublicTest extends Omit<Test, "chapters"> {
+  chapters: {
+    title: string;
+    questions: Omit<TestQuestion, "correct">[];
+  }[];
+}
+
+/** answers[chapter][question] = chosen option index, or null. */
+export type TestAnswers = (number | null)[][];
+
+export interface TestOutcome {
+  /** The test exactly as it was when the attempt started. */
+  test: Test;
+  name: string;
+  station: string;
+  answers: TestAnswers;
+  startedAt: number;
+  finishedAt: number;
+  correct: number;
+  total: number;
 }

@@ -3,125 +3,150 @@
 import { useEffect, useState } from "react";
 import {
   Clock,
-  CheckCircle,
-  XCircle,
   Printer,
   RotateCcw,
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
 } from "lucide-react";
-import { Test } from "@/types";
+import { startAttempt, submitAttempt } from "@/app/(site)/testing/actions";
+import { formatDuration, LETTERS } from "@/lib/testing";
+import { PublicTest, TestAnswers, TestOutcome } from "@/types";
+import TestResult from "./TestResult";
 
-const LETTERS = ["А", "В", "С"];
-
-type Stage = "register" | "test" | "result";
+type Stage = "register" | "test" | "submit" | "result";
 
 interface Progress {
   stage: Stage;
   name: string;
   station: string;
-  /** answers[chapter][question] = chosen option index, or null. */
-  answers: (number | null)[][];
-  startedAt: number | null;
-  finishedAt: number | null;
+  answers: TestAnswers;
+  startedAt: number;
+  /** Identifies the attempt on the server. */
+  token: string | null;
+  /** The test as it was at the start, in case it is edited meanwhile. */
+  test: PublicTest | null;
+  outcome: TestOutcome | null;
 }
 
-function emptyProgress(test: Test): Progress {
-  return {
-    stage: "register",
-    name: "",
-    station: "",
-    answers: test.chapters.map((c) => c.questions.map(() => null)),
-    startedAt: null,
-    finishedAt: null,
-  };
-}
+const EMPTY: Progress = {
+  stage: "register",
+  name: "",
+  station: "",
+  answers: [],
+  startedAt: 0,
+  token: null,
+  test: null,
+  outcome: null,
+};
 
-function storageKey(test: Test) {
-  return `test-progress:${test.slug}`;
-}
+const storageKey = (slug: string) => `test-attempt:${slug}`;
 
-function loadProgress(test: Test): Progress {
+function loadProgress(slug: string): Progress {
   try {
-    const raw = localStorage.getItem(storageKey(test));
-    if (raw) {
-      const saved = JSON.parse(raw) as Progress;
-      // Discard saved progress if the question set has changed shape.
-      const sameShape =
-        saved.answers?.length === test.chapters.length &&
-        saved.answers.every(
-          (a, i) => a.length === test.chapters[i].questions.length,
-        );
-      if (sameShape) return saved;
-    }
+    const raw = localStorage.getItem(storageKey(slug));
+    if (raw) return { ...EMPTY, ...JSON.parse(raw) };
   } catch {
     // Corrupt or unavailable storage: start fresh.
   }
-  return emptyProgress(test);
-}
-
-function formatDuration(ms: number) {
-  const total = Math.max(0, Math.round(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s.toString().padStart(2, "0")}`;
+  return EMPTY;
 }
 
 const inputClass =
   "w-full px-4 py-2.5 rounded-lg bg-surface-tertiary border border-border text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent transition-colors";
 
-export default function TestRunner({ test }: { test: Test }) {
-  const [progress, setProgress] = useState<Progress>(() => loadProgress(test));
+export default function TestRunner({ test: current }: { test: PublicTest }) {
+  const { slug } = current;
+  const [progress, setProgress] = useState<Progress>(() => loadProgress(slug));
   const [chapterIndex, setChapterIndex] = useState(0);
   const [confirmFinish, setConfirmFinish] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [starting, setStarting] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
+  const [submitError, setSubmitError] = useState<"network" | "missing" | null>(
+    null,
+  );
 
-  const durationMs = test.durationMinutes * 60 * 1000;
-  const deadline = (progress.startedAt ?? 0) + durationMs;
+  const test = progress.test ?? current;
+  const { stage, token, answers } = progress;
+  const deadline = progress.startedAt + test.durationMinutes * 60 * 1000;
 
   // Persist every change so a page reload does not lose answers.
   useEffect(() => {
-    localStorage.setItem(storageKey(test), JSON.stringify(progress));
-  }, [progress, test]);
+    try {
+      localStorage.setItem(storageKey(slug), JSON.stringify(progress));
+    } catch {
+      // Storage unavailable: the test still works, but not across reloads.
+    }
+  }, [progress, slug]);
 
   // Tick the clock while the test is running; finish automatically at the deadline.
   useEffect(() => {
-    if (progress.stage !== "test") return;
+    if (stage !== "test") return;
     const id = setInterval(() => {
       const t = Date.now();
       setNow(t);
-      if (t >= deadline) {
-        setProgress((p) =>
-          p.stage === "test"
-            ? { ...p, stage: "result", finishedAt: deadline }
-            : p,
-        );
-      }
+      if (t >= deadline) setProgress((p) => ({ ...p, stage: "submit" }));
     }, 1000);
     return () => clearInterval(id);
-  }, [progress.stage, deadline]);
+  }, [stage, deadline]);
+
+  // The server grades the answers. Sending twice is safe: it grades only once.
+  useEffect(() => {
+    if (stage !== "submit" || submitError !== null || token === null) return;
+    let ignore = false;
+    submitAttempt(token, answers).then(
+      (outcome) => {
+        if (ignore) return;
+        if (outcome) setProgress((p) => ({ ...p, stage: "result", outcome }));
+        else setSubmitError("missing");
+      },
+      () => {
+        if (!ignore) setSubmitError("network");
+      },
+    );
+    return () => {
+      ignore = true;
+    };
+  }, [stage, submitError, token, answers]);
 
   const update = (patch: Partial<Progress>) =>
     setProgress((p) => ({ ...p, ...patch }));
 
-  const start = () => {
-    const t = Date.now();
-    setNow(t);
-    setChapterIndex(0);
-    update({ stage: "test", startedAt: t, finishedAt: null });
+  const start = async () => {
+    setStarting(true);
+    setStartFailed(false);
+    try {
+      const attempt = await startAttempt(slug, progress.name, progress.station);
+      if (!attempt) throw new Error("Test is not available");
+      const t = Date.now();
+      setNow(t);
+      setChapterIndex(0);
+      update({
+        stage: "test",
+        startedAt: t,
+        token: attempt.token,
+        test: attempt.test,
+        answers: attempt.test.chapters.map((c) => c.questions.map(() => null)),
+      });
+    } catch {
+      setStartFailed(true);
+    } finally {
+      setStarting(false);
+    }
   };
 
   const finish = () => {
     setConfirmFinish(false);
-    update({ stage: "result", finishedAt: Math.min(Date.now(), deadline) });
+    update({ stage: "submit" });
     window.scrollTo({ top: 0 });
   };
 
   const restart = () => {
     setConfirmFinish(false);
+    setSubmitError(null);
     setChapterIndex(0);
-    setProgress(emptyProgress(test));
+    setProgress(EMPTY);
     window.scrollTo({ top: 0 });
   };
 
@@ -152,12 +177,11 @@ export default function TestRunner({ test }: { test: Test }) {
 
         <div className="p-6 rounded-xl bg-surface-secondary border border-border mb-6 text-text-secondary space-y-2">
           <p>
-            {totalQuestions} вопросов • {test.chapters.length} главы • 3
-            варианта ответа
+            Вопросов: {totalQuestions} • Глав: {test.chapters.length}
           </p>
           <p>
-            В каждом вопросе выберите один правильный вариант ответа (А, В или
-            С). Время на тест: {test.durationMinutes} минут. По истечении
+            В каждом вопросе выберите один правильный вариант ответа.
+            Время на тест: {test.durationMinutes} минут. По истечении
             времени тест завершится автоматически.
           </p>
         </div>
@@ -166,7 +190,7 @@ export default function TestRunner({ test }: { test: Test }) {
           className="p-8 rounded-xl bg-surface-secondary border border-border space-y-5"
           onSubmit={(e) => {
             e.preventDefault();
-            if (canStart) start();
+            if (canStart && !starting) start();
           }}
         >
           <h2 className="text-xl font-semibold text-text-primary">
@@ -207,160 +231,77 @@ export default function TestRunner({ test }: { test: Test }) {
           </div>
           <button
             type="submit"
-            disabled={!canStart}
+            disabled={!canStart || starting}
             className="w-full px-6 py-3 bg-accent hover:bg-accent-light disabled:opacity-40 disabled:hover:bg-accent text-white font-semibold rounded-lg transition-all"
           >
-            Начать тест
+            {starting ? "Загрузка…" : "Начать тест"}
           </button>
+          {startFailed && (
+            <p role="alert" className="text-red-400 text-sm">
+              Не удалось начать тест. Обновите страницу и попробуйте ещё раз.
+            </p>
+          )}
         </form>
       </div>
     );
   }
 
-  // ---------- Results ----------
-  if (progress.stage === "result") {
-    const perChapter = test.chapters.map((c, ci) => ({
-      title: c.title,
-      total: c.questions.length,
-      correct: c.questions.filter(
-        (q, qi) => progress.answers[ci][qi] === q.correct,
-      ).length,
-    }));
-    const correct = perChapter.reduce((n, c) => n + c.correct, 0);
-    const percent = Math.round((correct / totalQuestions) * 100);
-    const elapsed = (progress.finishedAt ?? now) - (progress.startedAt ?? now);
-    const timedOut = elapsed >= durationMs;
-
+  // ---------- Sending answers ----------
+  if (progress.stage === "submit") {
     return (
-      <div className="test-result">
-        <p className="text-sm text-brand-gold mb-2">{test.organization}</p>
-        <h1 className="text-3xl sm:text-4xl font-bold text-text-primary mb-2">
-          Результаты теста
-        </h1>
-        <p className="text-text-secondary mb-8">{test.title}</p>
-
-        <div className="p-6 rounded-xl bg-surface-secondary border border-border mb-6 grid sm:grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-text-secondary">ФИО</p>
-            <p className="text-text-primary font-medium">{progress.name}</p>
-          </div>
-          <div>
-            <p className="text-text-secondary">Регион, станция</p>
-            <p className="text-text-primary font-medium">{progress.station}</p>
-          </div>
-          <div>
-            <p className="text-text-secondary">Дата</p>
-            <p className="text-text-primary font-medium">
-              {new Date(progress.finishedAt ?? now).toLocaleString("ru-RU")}
+      <div className="p-8 rounded-xl bg-surface-secondary border border-border text-center">
+        {submitError === null ? (
+          <p className="text-text-secondary">Отправка ответов…</p>
+        ) : (
+          <div role="alert">
+            <p className="text-text-primary font-medium mb-2">
+              {submitError === "missing"
+                ? "Эта попытка не найдена на сервере."
+                : "Не удалось отправить ответы."}
             </p>
-          </div>
-          <div>
-            <p className="text-text-secondary">Затраченное время</p>
-            <p className="text-text-primary font-medium">
-              {formatDuration(elapsed)}
-              {timedOut && " (время истекло)"}
+            <p className="text-text-secondary mb-6">
+              {submitError === "missing"
+                ? "Начните тест заново."
+                : "Ответы сохранены на этом устройстве. Проверьте интернет и повторите, при необходимости обновите страницу."}
             </p>
-          </div>
-        </div>
-
-        <div className="p-8 rounded-xl bg-surface-secondary border border-border mb-6 text-center">
-          <p className="text-5xl font-bold text-text-primary mb-2">
-            {correct} / {totalQuestions}
-          </p>
-          <p className="text-text-secondary">
-            {percent}% правильных ответов
-          </p>
-        </div>
-
-        <div className="rounded-xl bg-surface-secondary border border-border mb-8 divide-y divide-border">
-          {perChapter.map((c, i) => (
-            <div
-              key={c.title}
-              className="flex items-center justify-between gap-4 px-6 py-4"
+            <button
+              onClick={
+                submitError === "missing" ? restart : () => setSubmitError(null)
+              }
+              className="px-5 py-2.5 bg-accent hover:bg-accent-light text-white font-semibold rounded-lg transition-colors"
             >
-              <span className="text-text-primary">
-                Глава {i + 1}. {c.title}
-              </span>
-              <span className="text-text-secondary tabular-nums shrink-0">
-                {c.correct} / {c.total}
-              </span>
-            </div>
-          ))}
-        </div>
-
-        <div className="print:hidden flex flex-wrap gap-3 mb-12">
-          <button
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent-light text-white font-semibold rounded-lg transition-colors"
-          >
-            <Printer size={18} />
-            Распечатать результат
-          </button>
-          <button
-            onClick={restart}
-            className="inline-flex items-center gap-2 px-5 py-2.5 border border-border text-text-primary hover:border-accent rounded-lg transition-colors"
-          >
-            <RotateCcw size={18} />
-            Пройти заново
-          </button>
-        </div>
-
-        <h2 className="text-2xl font-semibold text-text-primary mb-6">
-          Разбор ответов
-        </h2>
-        <div className="space-y-10">
-          {test.chapters.map((c, ci) => (
-            <div key={c.title}>
-              <h3 className="text-lg font-semibold text-accent-light mb-4">
-                Глава {ci + 1}. {c.title}
-              </h3>
-              <ol className="space-y-4">
-                {c.questions.map((q, qi) => {
-                  const chosen = progress.answers[ci][qi];
-                  const ok = chosen === q.correct;
-                  return (
-                    <li
-                      key={qi}
-                      className="p-5 rounded-lg bg-surface-secondary border border-border break-inside-avoid"
-                    >
-                      <div className="flex gap-3 mb-3">
-                        {ok ? (
-                          <CheckCircle
-                            size={20}
-                            className="text-success shrink-0 mt-0.5"
-                          />
-                        ) : (
-                          <XCircle
-                            size={20}
-                            className="text-red-400 shrink-0 mt-0.5"
-                          />
-                        )}
-                        <p className="text-text-primary">
-                          {qi + 1}. {q.text}
-                        </p>
-                      </div>
-                      <div className="pl-8 space-y-1 text-sm">
-                        {!ok && (
-                          <p className="text-red-400">
-                            Ваш ответ:{" "}
-                            {chosen === null
-                              ? "нет ответа"
-                              : `${LETTERS[chosen]}. ${q.options[chosen]}`}
-                          </p>
-                        )}
-                        <p className="text-success">
-                          Правильный ответ: {LETTERS[q.correct]}.{" "}
-                          {q.options[q.correct]}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </div>
-          ))}
-        </div>
+              {submitError === "missing" ? "Начать заново" : "Повторить"}
+            </button>
+          </div>
+        )}
       </div>
+    );
+  }
+
+  // ---------- Results ----------
+  if (progress.stage === "result" && progress.outcome) {
+    return (
+      <TestResult
+        outcome={progress.outcome}
+        actions={
+          <div className="print:hidden flex flex-wrap gap-3 mb-12">
+            <button
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-5 py-2.5 bg-accent hover:bg-accent-light text-white font-semibold rounded-lg transition-colors"
+            >
+              <Printer size={18} />
+              Распечатать результат
+            </button>
+            <button
+              onClick={restart}
+              className="inline-flex items-center gap-2 px-5 py-2.5 border border-border text-text-primary hover:border-accent rounded-lg transition-colors"
+            >
+              <RotateCcw size={18} />
+              Пройти заново
+            </button>
+          </div>
+        }
+      />
     );
   }
 
@@ -394,7 +335,7 @@ export default function TestRunner({ test }: { test: Test }) {
             const done = progress.answers[ci].filter((a) => a !== null).length;
             return (
               <button
-                key={c.title}
+                key={ci}
                 onClick={() => {
                   setChapterIndex(ci);
                   window.scrollTo({ top: 0 });

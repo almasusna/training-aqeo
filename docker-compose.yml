@@ -3,7 +3,9 @@ services:
     build: .
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      # Loopback only: Caddy on the host proxies training.aqeo.kz here (see Caddyfile).
+      # 3000-3002 are used by other projects on this server.
+      - "127.0.0.1:3003:3000"
     environment:
       ADMIN_LOGIN: ${ADMIN_LOGIN:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}

@@ -1,0 +1,4 @@
+# Site block for the host's Caddy: append it to /etc/caddy/Caddyfile.
+training.aqeo.kz {
+	reverse_proxy 127.0.0.1:3003
+}
